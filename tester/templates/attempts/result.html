@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Результат теста — {{ test_title }}{% endblock %}
+
+{% block header_title %}Результат тестирования{% endblock %}
+{% block header_desc %}{{ test_title }}{% endblock %}
+
+{% block content %}
+<div class="component-card" style="text-align: center; max-width: 560px; margin: 0 auto;">
+
+    <h1 style="margin-bottom: 6px;">{{ test_title }}</h2>
+    <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 24px;">
+        {{ student.last_name }} {{ student.first_name }} {{ student.middle_name }}
+        &nbsp;·&nbsp; {{ student.group.name }}
+    </p>
+
+    <div class="stats-grid">
+        <div class="stat-item">
+            <span style="font-size: 12px; color: var(--text-muted);">Правильно</span>
+            <span class="stat-value" style="color: var(--success);">{{ result.correct }}</span>
+        </div>
+        <div class="stat-item">
+            <span style="font-size: 12px; color: var(--text-muted);">Всего вопросов</span>
+            <span class="stat-value">{{ result.total }}</span>
+        </div>
+        <div class="stat-item">
+            <span style="font-size: 12px; color: var(--text-muted);">Процент</span>
+            <span class="stat-value"
+                  style="color: {% if result.percentage >= 80 %}var(--success){% elif result.percentage >= 50 %}var(--primary){% else %}var(--danger){% endif %};">
+                {{ result.percentage }}%
+            </span>
+        </div>
+    </div>
+
+    <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">
+        Завершено: {{ attempt.finished_at|date:"d.m.Y H:i" }}
+    </p>
+
+    <div class="btn-container" style="justify-content: center; margin-top: 24px;">
+        <a style="min-width: 100%;" class="btn btn-primary" href="{% url 'attempts:logout' %}">Выйти</a>
+    </div>
+</div>
+{% endblock %}</title>
+</head>
+<body>
+
+</body>
+</html>

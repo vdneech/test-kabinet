@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+
+{% block title %}Авторизация | Конструктор Тестов{% endblock %}
+{% block header_title %}Вход в систему{% endblock %}
+{% block header_desc %}Выберите свое отделение, курс, группу, имя и тест для начала тестирования{% endblock %}
+
+
+
+{% block extra_style %}
+<style>
+    select:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        color: var(--text-muted);
+    }
+</style>
+{% endblock %}
+
+
+
+{% block content %}
+    <div class="component-card">
+        {% if error %}
+            <div class="alert alert-danger">
+                <i data-lucide="alert-circle"></i>
+                <span>{{ error }}</span>
+            </div>
+        {% endif %}
+
+        <form method="POST" action="" id="loginForm">
+            {% csrf_token %}
+
+            <div style="display: flex; flex-direction: column; gap: 16px;">
+                <div class="form-group">
+                    <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text-muted);">
+                        Отделение
+                    </label>
+                    <select id="facultySelect" name="faculty" class="input-field" required>
+                        <option value="" disabled selected>Выберите отделение</option>
+                        {% for faculty in faculties %}
+                            <option value="{{ faculty.id }}">{{ faculty.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text-muted);">
+                        Курс
+                    </label>
+                    <select id="courseSelect" name="course" class="input-field" disabled required>
+                        <option value="" disabled selected>Сначала выберите отделение</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text-muted);">
+                        Группа
+                    </label>
+                    <select id="groupSelect" name="group" class="input-field" disabled required>
+                        <option value="" disabled selected>Сначала выберите курс</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text-muted);">
+                        ФИО Студента
+                    </label>
+                    <select id="studentSelect" name="student" class="input-field" disabled required>
+                        <option value="" disabled selected>Сначала выберите группу</option>
+                    </select>
+                </div>
+
+
+                <div class="form-group">
+                    <label style="display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text-muted);">
+                        Выберите тест
+                    </label>
+                    <select id="testSelect" name="test" class="input-field" disabled required>
+                        <option value="" disabled selected>Сначала выберите группу</option>
+                    </select>
+                </div>
+
+                <div style="margin-top: 8px;">
+                    <button type="submit" id="submitBtn" class="btn btn-primary" style="width: 100%; padding: 12px;"
+                            disabled>
+                        <i data-lucide="log-in"></i> Войти в кабинет
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+{% endblock %}
+
+{% block extra_script %}
+    <script>
+        // Предполагается, что ваш backend теперь передает данные о тестах внутри группы в JSON:
+        // authData[facultyId][courseId][groupId] = {
+        //     name: "Название",
+        //     students: [{id: 1, name: "Студент 1"}, ...],
+        //     tests: [{id: 1, name: "Тест 1"}, ...]
+        // }
+        const authData = {{ auth_data_json|safe }};
+
+        const facultySelect = document.getElementById('facultySelect');
+        const courseSelect = document.getElementById('courseSelect');
+        const groupSelect = document.getElementById('groupSelect');
+        const studentSelect = document.getElementById('studentSelect');
+        const testSelect = document.getElementById('testSelect');
+        const submitBtn = document.getElementById('submitBtn');
+
+        function resetSelect(selectElement, placeholderText) {
+            selectElement.innerHTML = `<option value="" disabled selected>${placeholderText}</option>`;
+            selectElement.disabled = true;
+        }
+
+        function checkSubmitState() {
+            // Кнопка активна только если выбраны и студент, и тест
+            if (studentSelect.value && testSelect.value) {
+                submitBtn.disabled = false;
+            } else {
+                submitBtn.disabled = true;
+            }
+        }
+
+        facultySelect.addEventListener('change', function () {
+            const facultyId = this.value;
+            resetSelect(courseSelect, 'Выберите курс');
+            resetSelect(groupSelect, 'Сначала выберите курс');
+            resetSelect(studentSelect, 'Сначала выберите группу');
+            resetSelect(testSelect, 'Сначала выберите группу');
+            submitBtn.disabled = true;
+
+            if (authData[facultyId]) {
+                courseSelect.disabled = false;
+                Object.keys(authData[facultyId]).sort().forEach(course => {
+                    const option = document.createElement('option');
+                    option.value = course;
+                    option.textContent = `${course} курс`;
+                    courseSelect.appendChild(option);
+                });
+            }
+        });
+
+        courseSelect.addEventListener('change', function () {
+            const facultyId = facultySelect.value;
+            const courseId = this.value;
+            resetSelect(groupSelect, 'Выберите группу');
+            resetSelect(studentSelect, 'Сначала выберите группу');
+            resetSelect(testSelect, 'Сначала выберите группу');
+            submitBtn.disabled = true;
+
+            if (authData[facultyId] && authData[facultyId][courseId]) {
+                groupSelect.disabled = false;
+                const groups = authData[facultyId][courseId];
+                Object.keys(groups).forEach(groupId => {
+                    const option = document.createElement('option');
+                    option.value = groupId;
+                    option.textContent = groups[groupId].name;
+                    groupSelect.appendChild(option);
+                });
+            }
+        });
+
+        groupSelect.addEventListener('change', function () {
+            const facultyId = facultySelect.value;
+            const courseId = courseSelect.value;
+            const groupId = this.value;
+
+            resetSelect(studentSelect, 'Выберите свое имя');
+            resetSelect(testSelect, 'Выберите тест');
+            submitBtn.disabled = true;
+
+            if (authData[facultyId] && authData[facultyId][courseId] && authData[facultyId][courseId][groupId]) {
+                const groupData = authData[facultyId][courseId][groupId];
+
+                // Заполнение списка студентов
+                if (groupData.students && groupData.students.length > 0) {
+                    studentSelect.disabled = false;
+                    groupData.students.forEach(student => {
+                        const option = document.createElement('option');
+                        option.value = student.id;
+                        option.textContent = student.name;
+                        studentSelect.appendChild(option);
+                    });
+                } else {
+                    resetSelect(studentSelect, 'Нет доступных студентов');
+                }
+
+                if (groupData.tests && groupData.tests.length > 0) {
+                    testSelect.disabled = false;
+                    groupData.tests.forEach(test => {
+                        const option = document.createElement('option');
+                        option.value = test.id;
+                        option.textContent = test.name;
+                        testSelect.appendChild(option);
+                    });
+                } else {
+                    resetSelect(testSelect, 'Нет доступных тестов');
+                }
+            }
+        });
+
+        studentSelect.addEventListener('change', checkSubmitState);
+        testSelect.addEventListener('change', checkSubmitState);
+    </script>
+{% endblock %}

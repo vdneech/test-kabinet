@@ -1,0 +1,39 @@
+services:
+  django:
+    build: .
+    container_name: django
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.development
+    depends_on:
+      - postgres
+      - redis
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: always
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres
+    restart: always
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: tester
+      POSTGRES_USER: tester
+      POSTGRES_PASSWORD: tester
+    ports:
+      - "5432:5432"
+
+volumes:
+  postgres-data:
+  redis-data:

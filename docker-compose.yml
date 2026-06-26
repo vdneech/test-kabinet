@@ -1,0 +1,59 @@
+services:
+  django:
+    build: .
+    container_name: django
+    restart: always
+    command: gunicorn tester.wsgi:application --bind 0.0.0.0:8000 --config /app/gunicorn.conf.py
+    volumes:
+      - static:/app/tester/staticfiles
+      - media:/app/tester/media
+      - logs:/app/tester/logs
+    env_file:
+      - .env
+    expose:
+      - "8000"
+    depends_on:
+      - postgres
+      - redis
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres
+    restart: always
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tester}
+      POSTGRES_USER: ${POSTGRES_USER:-tester}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tester}
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: always
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static:/app/tester/staticfiles:ro
+      - media:/app/tester/media:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    depends_on:
+      - django
+
+volumes:
+  static:
+  media:
+  logs:
+  postgres-data:
+  redis-data:

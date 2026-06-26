@@ -1,0 +1,150 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'admin/test_editor/editor.css' %}">
+    <script src="https://unpkg.com/lucide@latest"></script>
+{% endblock %}
+
+{% block content %}
+    <div class="te-wrap">
+        <form id="te-form" onsubmit="return false;">
+            {% csrf_token %}
+
+            <div class="te-card">
+                <h2>Основные данные</h2>
+                <div class="te-fg">
+                    <label for="id_discipline_name">Название дисциплины</label>
+                    <input type="text" id="id_discipline_name"
+                           value="{{ test.discipline.name }}"
+                           oninput="state.discipline_name = this.value.trim()">
+                </div>
+                <div class="te-fg">
+                    <label for="groups">Доступные группы:</label>
+                    <select name="groups[]" id="groups" multiple class="te-group-select">
+                        {% for group in groups %}
+                            <option value="{{ group.id }}"
+                                    {% if group in test.groups.all %}selected{% endif %}>
+                                {{ group.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="te-card-foot">
+                    <p class="te-hint">Дата создания теста: {{ test.created_at|date:"d.m.Y" }}</p>
+                    <button type="button" class="btn-import" onclick="openImportModal()">
+                        <i data-lucide="file-json" style="width:14px;height:14px;"></i>
+                        Загрузить вопросы из JSON
+                    </button>
+                </div>
+            </div>
+
+            <div class="te-modal-overlay" id="te-import-modal" onclick="handleModalOverlayClick(event)">
+                <div class="te-modal">
+                    <div class="te-modal-head">
+                        <h3>Импорт вопросов из JSON</h3>
+                        <button type="button" class="te-modal-close" onclick="closeImportModal()">
+                            <i data-lucide="x" style="width:16px;height:16px;"></i>
+                        </button>
+                    </div>
+
+                    <div class="te-modal-body">
+                        <div class="te-dropzone" id="te-dropzone"
+                             onclick="document.getElementById('import-file-input').click()"
+                             ondragover="handleDragOver(event)"
+                             ondragleave="handleDragLeave(event)"
+                             ondrop="handleDrop(event)">
+                            <input type="file" id="import-file-input" accept=".json,application/json"
+                                   onchange="handleFileSelect(event)">
+                            <div class="te-dropzone-icon">
+                                <i data-lucide="file-up"
+                                   style="width:36px;height:36px;stroke:var(--te-blue-light);"></i>
+                            </div>
+                            <strong>Выберите файл или перетащите сюда</strong>
+                            <p>Поддерживаемый формат: .json</p>
+                            <p class="te-dropzone-filename" id="import-filename"></p>
+                        </div>
+
+                        <div class="te-preview" id="te-preview">
+                            <div class="te-preview-header">
+                                <span>Предпросмотр</span>
+                                <span class="te-preview-stats" id="te-preview-stats"></span>
+                            </div>
+                            <div class="te-preview-list" id="te-preview-list"></div>
+                        </div>
+
+                        <div class="te-import-opts" id="te-import-opts">
+                            <label>
+                                <input type="radio" name="import-mode" value="append" checked>
+                                Добавить к существующим вопросам
+                            </label>
+                            <label>
+                                <input type="radio" name="import-mode" value="replace">
+                                Заменить все вопросы
+                            </label>
+                            <label class="divider">
+                                <input type="checkbox" id="import-use-title" checked>
+                                Обновить название дисциплины из поля <code>title</code> файла
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="te-modal-foot">
+                        <button type="button" class="button default" id="btn-do-import"
+                                onclick="doImport()" disabled>
+                            Импортировать
+                        </button>
+                        <button type="button" class="button" onclick="closeImportModal()">Отмена</button>
+                        <span class="te-import-err" id="te-import-err"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="te-questions"></div>
+
+            <button type="button" class="btn-add-q" onclick="addQuestion()">
+                <i data-lucide="plus" style="width:15px;height:15px;"></i>
+                Добавить вопрос
+            </button>
+
+            <div class="te-error" id="te-error">
+                <i data-lucide="alert-circle" style="width:15px;height:15px;flex-shrink:0;"></i>
+                <span id="te-error-text"></span>
+            </div>
+
+            <div class="te-submit-bar">
+                <button type="button" class="button default" onclick="saveAll()">
+                    Сохранить все изменения
+                </button>
+                <a href="../" class="button closelink">Отмена</a>
+                <span class="te-status" id="te-status"></span>
+            </div>
+        </form>
+    </div>
+
+    <script id="te-questions-data" type="application/json">
+        {{ questions_json|safe }}
+
+    </script>
+
+    <script src="{% static 'admin/test_editor/editor.js' %}"></script>
+
+    <script>
+        state.test_id = "{{ test.pk }}";
+        state.discipline_id = "{{ test.discipline.pk }}";
+        state.discipline_name = "{{ test.discipline.name|escapejs }}";
+        state.groups = "{{ groups }}"
+
+        try {
+            const rawData = document.getElementById('te-questions-data').textContent;
+            state.questions = JSON.parse(rawData || '[]');
+        } catch (e) {
+            console.error("Ошибка при чтении списка вопросов:", e);
+            state.questions = [];
+        }
+    </script>
+{% endblock %}
+
+{% block submit_buttons_bottom %}{% endblock %}
+{% block submit_buttons_top %}{% endblock %}
